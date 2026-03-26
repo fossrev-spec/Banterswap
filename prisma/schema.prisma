@@ -1,0 +1,250 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Account {
+  id                String   @id
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime
+
+  @@unique([provider, providerAccountId])
+}
+
+model Admin {
+  id                String          @id
+  email             String          @unique
+  password          String
+  name              String?
+  role              String          @default("SUPPORT")
+  securityQuestion1 String
+  securityAnswer1   String
+  securityQuestion2 String
+  securityAnswer2   String
+  createdAt         DateTime        @default(now())
+  createdById       String?
+  Admin             Admin?          @relation("AdminToAdmin", fields: [createdById], references: [id])
+  other_Admin       Admin[]         @relation("AdminToAdmin")
+  Error             Error[]
+  SupportTicket     SupportTicket[]
+}
+
+model Analytics {
+  id        String   @id
+  userId    String?
+  page      String
+  duration  Int      @default(0)
+  timestamp DateTime @default(now())
+  User      User?    @relation(fields: [userId], references: [id])
+}
+
+model Auction {
+  id          String   @id
+  title       String
+  description String
+  startingBid Float
+  currentBid  Float    @default(0)
+  endTime     DateTime
+  creatorId   String
+  winnerId    String?
+  status      String   @default("ACTIVE")
+  images      String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime
+  User        User     @relation(fields: [creatorId], references: [id])
+  Bid         Bid[]
+  QRCode      QRCode[]
+}
+
+model Bid {
+  id        String   @id
+  auctionId String
+  bidderId  String
+  amount    Float
+  createdAt DateTime @default(now())
+  User      User     @relation(fields: [bidderId], references: [id])
+  Auction   Auction  @relation(fields: [auctionId], references: [id])
+}
+
+model Delivery {
+  id             String      @id
+  transactionId  String      @unique
+  driverId       String?
+  status         String      @default("PENDING")
+  pickupLocation String
+  dropLocation   String
+  qrCode         String?
+  manualAuthUsed Boolean     @default(false)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime
+  Logistics      Logistics?  @relation(fields: [driverId], references: [id])
+  Transaction    Transaction @relation(fields: [transactionId], references: [id])
+}
+
+model Error {
+  id         String    @id
+  type       String
+  message    String
+  stack      String?
+  resolved   Boolean   @default(false)
+  resolvedBy String?
+  resolvedAt DateTime?
+  createdAt  DateTime  @default(now())
+  Admin      Admin?    @relation(fields: [resolvedBy], references: [id])
+}
+
+model Job {
+  id          String   @id
+  title       String
+  description String
+  category    String
+  budget      Float?
+  location    String?
+  userId      String
+  status      String   @default("OPEN")
+  type        String   @default("JOB")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime
+  User        User     @relation(fields: [userId], references: [id])
+  QRCode      QRCode[]
+}
+
+model Listing {
+  id          String        @id
+  title       String
+  description String
+  category    String
+  condition   String
+  images      String?
+  userId      String
+  status      String        @default("ACTIVE")
+  barterFor   String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime
+  User        User          @relation(fields: [userId], references: [id])
+  QRCode      QRCode[]
+  Transaction Transaction[]
+}
+
+model Logistics {
+  id          String     @id
+  name        String
+  phone       String
+  company     String?
+  vehicleType String?
+  isAvailable Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+  Delivery    Delivery[]
+}
+
+model Message {
+  id                            String   @id
+  senderId                      String
+  receiverId                    String
+  content                       String
+  isRead                        Boolean  @default(false)
+  createdAt                     DateTime @default(now())
+  deliveredOffline              Boolean  @default(false)
+  User_Message_receiverIdToUser User     @relation("Message_receiverIdToUser", fields: [receiverId], references: [id])
+  User_Message_senderIdToUser   User     @relation("Message_senderIdToUser", fields: [senderId], references: [id])
+}
+
+model QRCode {
+  id          String    @id
+  code        String    @unique
+  type        String
+  referenceId String
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdAt   DateTime  @default(now())
+  Job         Job       @relation(fields: [referenceId], references: [id])
+  Auction     Auction   @relation(fields: [referenceId], references: [id])
+  Listing     Listing   @relation(fields: [referenceId], references: [id])
+}
+
+model Session {
+  id           String   @id
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime
+}
+
+model SupportTicket {
+  id         String   @id
+  userId     String
+  subject    String
+  message    String
+  status     String   @default("OPEN")
+  assignedTo String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime
+  Admin      Admin?   @relation(fields: [assignedTo], references: [id])
+  User       User     @relation(fields: [userId], references: [id])
+}
+
+model Transaction {
+  id                              String    @id
+  listingId                       String?
+  buyerId                         String
+  sellerId                        String
+  status                          String    @default("PENDING")
+  qrCode                          String?
+  manualAuthAttempts              Int       @default(0)
+  completedAt                     DateTime?
+  createdAt                       DateTime  @default(now())
+  updatedAt                       DateTime
+  Delivery                        Delivery?
+  User_Transaction_sellerIdToUser User      @relation("Transaction_sellerIdToUser", fields: [sellerId], references: [id])
+  User_Transaction_buyerIdToUser  User      @relation("Transaction_buyerIdToUser", fields: [buyerId], references: [id])
+  Listing                         Listing?  @relation(fields: [listingId], references: [id])
+}
+
+model User {
+  id                                     String          @id
+  email                                  String          @unique
+  password                               String
+  name                                   String?
+  phone                                  String?
+  avatar                                 String?
+  location                               String?
+  createdAt                              DateTime        @default(now())
+  lastVisit                              DateTime        @default(now())
+  visitCount                             Int             @default(0)
+  mostVisitedPages                       String?
+  Analytics                              Analytics[]
+  Auction                                Auction[]
+  Bid                                    Bid[]
+  Job                                    Job[]
+  Listing                                Listing[]
+  Message_Message_receiverIdToUser       Message[]       @relation("Message_receiverIdToUser")
+  Message_Message_senderIdToUser         Message[]       @relation("Message_senderIdToUser")
+  SupportTicket                          SupportTicket[]
+  Transaction_Transaction_sellerIdToUser Transaction[]   @relation("Transaction_sellerIdToUser")
+  Transaction_Transaction_buyerIdToUser  Transaction[]   @relation("Transaction_buyerIdToUser")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+  createdAt  DateTime @default(now())
+
+  @@unique([identifier, token])
+}
